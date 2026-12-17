@@ -1,0 +1,2 @@
+# Terminate runaway processes (e.g., browser tab) before the 2 GB system freezes
+EARLYOOM_ARGS="-r 60 -m 10 -s 20 --avoid '^(systemd|init|Xorg|openbox|xfce4-panel|lightdm)$' --prefer '^(firefox-esr|Web Content|Isolated Web Co)$'"

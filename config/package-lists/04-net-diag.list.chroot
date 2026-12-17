@@ -1,0 +1,12 @@
+iproute2
+iputils-ping
+dnsutils
+curl
+wget
+openssh-client
+netcat-openbsd
+tcpdump
+mtr-tiny
+whois
+traceroute
+avahi-daemon

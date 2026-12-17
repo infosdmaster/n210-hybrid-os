@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+# Wylaczaj po jednej jednostce na wywolanie, aby brak jednej nie pominal kolejnych
+for unit in \
+    bluetooth.service \
+    apt-daily.timer \
+    apt-daily-upgrade.timer \
+    dpkg-db-backup.timer \
+    man-db.timer
+do
+    systemctl disable "$unit" 2>/dev/null || true
+done
+systemctl mask systemd-coredump.socket 2>/dev/null || true
+
+# Moduly czytnika kart SD w initramfs (zachowaj koncowy znak nowej linii i deduplikuj)
+MODULES_FILE=/etc/initramfs-tools/modules
+mkdir -p /etc/initramfs-tools
+touch "$MODULES_FILE"
+if [ -s "$MODULES_FILE" ] && [ -n "$(tail -c 1 "$MODULES_FILE")" ]; then
+    printf '\n' >> "$MODULES_FILE"
+fi
+for mod in rtsx_usb rtsx_usb_sdmmc mmc_block ums_realtek; do
+    grep -qxF "$mod" "$MODULES_FILE" || printf '%s\n' "$mod" >> "$MODULES_FILE"
+done
+update-initramfs -u -k all
+
+# Usun nieuzywane warianty Papirus (zostaw Papirus, bo Papirus-Dark po nim dziedziczy)
+rm -rf /usr/share/icons/Papirus-Light /usr/share/icons/ePapirus /usr/share/icons/ePapirus-Dark
+for theme in Papirus Papirus-Dark; do
+    if [ -d "/usr/share/icons/$theme" ]; then
+        gtk-update-icon-cache -f -t "/usr/share/icons/$theme" 2>/dev/null || true
+    fi
+done
+
+chmod +x /usr/local/sbin/n210-modules
+mkdir -p /usr/share/backgrounds

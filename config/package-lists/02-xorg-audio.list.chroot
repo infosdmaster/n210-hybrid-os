@@ -1,0 +1,16 @@
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-intel
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+x11-xserver-utils
+xinit
+libgl1-mesa-dri
+libglx-mesa0
+mesa-utils
+lightdm
+lightdm-gtk-greeter
+pipewire-pulse
+wireplumber
+alsa-utils
+pavucontrol

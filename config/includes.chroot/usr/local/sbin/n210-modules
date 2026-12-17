@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    echo "Usage: sudo n210-modules {sec-core|sec-wireless|broadcom-wl|android|ios|rdp|wine}"
+}
+
+if [[ $# -gt 1 ]]; then
+    echo "Error: too many arguments (expected at most 1)." >&2
+    usage >&2
+    exit 1
+fi
+
+MODULE="${1:-}"
+case "${MODULE}" in
+  -h|--help)
+    usage
+    exit 0 ;;
+  "")
+    echo "Error: missing module name." >&2
+    usage >&2
+    exit 1 ;;
+  sec-core|sec-wireless|broadcom-wl|android|ios|rdp|wine)
+    ;;
+  *)
+    echo "Error: unknown module '${MODULE}'." >&2
+    usage >&2
+    exit 1 ;;
+esac
+
+if [[ "${EUID}" -ne 0 ]]; then
+    echo "Error: please run with root privileges (sudo n210-modules ${MODULE})." >&2
+    exit 1
+fi
+
+# Kazde polecenie apt-get jest w osobnej linii (bez '&&'), aby set -e zawsze
+# przerywal skrypt przy bledzie apt-get update i propagowal jego kod wyjscia.
+case "${MODULE}" in
+  sec-core)
+    apt-get update
+    apt-get install -y --no-install-recommends \
+      nmap arp-scan tshark socat macchanger hping3 proxychains4 \
+      aircrack-ng gobuster hydra sqlmap nikto ;;
+  sec-wireless)
+    apt-get update
+    apt-get install -y --no-install-recommends wifite hcxdumptool hcxtools ;;
+  broadcom-wl)
+    apt-get update
+    apt-get install -y linux-headers-amd64 broadcom-sta-dkms
+    echo "Reboot required to load proprietary wl driver (brcmsmac blacklisted)." ;;
+  android)
+    apt-get update
+    apt-get install -y --no-install-recommends adb mtp-tools
+    apt-get install -y --no-install-recommends -t trixie-backports scrcpy ;;
+  ios)
+    apt-get update
+    apt-get install -y --no-install-recommends usbmuxd libimobiledevice-utils ifuse ;;
+  rdp)
+    apt-get update
+    apt-get install -y --no-install-recommends freerdp3-x11 ;;
+  wine)
+    dpkg --add-architecture i386
+    apt-get update
+    apt-get install -y --no-install-recommends wine wine64 wine32:i386 ;;
+esac
