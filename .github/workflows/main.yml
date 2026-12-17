@@ -1,0 +1,59 @@
+name: Build N210 Hybrid OS ISO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Run live-build inside Debian 13 (trixie) container
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            debian:trixie \
+            bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              # Fix permissions and Windows CRLF if uploaded via GitHub browser UI
+              find . -maxdepth 10 \( -name "*.sh" -o -name "*.chroot" -o -name "autostart" -o -name "n210-modules" \) -exec sed -i "s/\r$//" {} +
+              chmod 0755 build.sh \
+                config/hooks/normal/0100-n210-tune.hook.chroot \
+                config/includes.chroot/usr/local/sbin/n210-modules \
+                config/includes.chroot/etc/skel/.config/openbox/autostart
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                live-build debootstrap debian-archive-keyring gnupg \
+                syslinux-common isolinux grub-efi-amd64-bin grub-pc-bin \
+                mtools dosfstools cpio xorriso squashfs-tools zstd ca-certificates
+              ./build.sh
+            '
+
+      - name: Upload build.log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-failed
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Publish ISO to GitHub Release (up to 2 GiB free)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "${TAG}" \
+            n210-hybrid-os-13-amd64.hybrid.iso \
+            n210-hybrid-os-13-amd64.hybrid.iso.sha256 \
+            --title "N210 Hybrid OS (build #${GITHUB_RUN_NUMBER})" \
+            --notes "Gotowy obraz ISO dla Samsung NP-N210 PLUS. Pobierz plik .iso ponizej i wgraj go programem Rufus (MBR, BIOS/UEFI-CSM)."
